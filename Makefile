@@ -1,0 +1,32 @@
+SUPABASE ?= npx --yes supabase@3.4.0
+PROJECT_REF ?=
+DUMP_DIR ?= $(CURDIR)/../laywash-dumps
+export PROJECT_REF DUMP_DIR
+
+.PHONY: migrate migrate-local dump-schema dump-data check-project
+
+migrate: check-project
+	$(SUPABASE) db push --remote="$$PROJECT_REF" --skip-vault --yes
+
+migrate-local:
+	$(SUPABASE) migration up
+
+dump-schema: check-project
+	@set -eu; umask 077; mkdir -p "$$DUMP_DIR"; \
+		dump=$$(mktemp "$$DUMP_DIR/.schema.XXXXXX"); \
+		trap 'rm -f "$$dump"' EXIT; \
+		$(SUPABASE) db dump --remote="$$PROJECT_REF" --schema public --file "$$dump"; \
+		mv -f "$$dump" "$$DUMP_DIR/$$PROJECT_REF-schema.sql"
+
+dump-data: check-project
+	@set -eu; umask 077; mkdir -p "$$DUMP_DIR"; \
+		dump=$$(mktemp "$$DUMP_DIR/.data.XXXXXX"); \
+		trap 'rm -f "$$dump"' EXIT; \
+		$(SUPABASE) db dump --remote="$$PROJECT_REF" --schema public --data-only --use-copy --file "$$dump"; \
+		mv -f "$$dump" "$$DUMP_DIR/$$PROJECT_REF-data.sql"
+
+check-project:
+	@if ! printf '%s\n' "$$PROJECT_REF" | grep -Eq '^[a-z0-9]{20}$$'; then \
+		printf '%s\n' 'Set PROJECT_REF to the 20-character Supabase project reference.' >&2; \
+		exit 1; \
+	fi
