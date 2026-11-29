@@ -32,6 +32,10 @@ yarn-error.log*
 /.env.production
 .env*.local
 
+# Supabase CLI state
+/supabase/.temp/
+/supabase/.branches/
+
 # vercel
 .vercel
 

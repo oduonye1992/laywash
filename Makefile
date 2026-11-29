@@ -1,9 +1,26 @@
+.DEFAULT_GOAL := dev
+
 SUPABASE ?= npx --yes supabase@3.4.0
 PROJECT_REF ?=
 DUMP_DIR ?= $(CURDIR)/../laywash-dumps
 export PROJECT_REF DUMP_DIR
 
-.PHONY: migrate migrate-local dump-schema dump-data check-project
+.PHONY: setup install dev build start migrate migrate-local dump-schema dump-data check-project
+
+setup: check-project install
+	$(SUPABASE) db push --remote="$$PROJECT_REF" --skip-vault --include-seed --yes
+
+install:
+	npm ci
+
+dev:
+	npm run dev -- --hostname 127.0.0.1
+
+build:
+	npm run build
+
+start:
+	npm run start -- --hostname 127.0.0.1
 
 migrate: check-project
 	$(SUPABASE) db push --remote="$$PROJECT_REF" --skip-vault --yes
