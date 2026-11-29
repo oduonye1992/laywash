@@ -108,6 +108,12 @@ export async function GET(request: NextRequest) {
     const date = searchParams.get('date') || '';
     const startDate = searchParams.get('startDate') || '';
     const endDate = searchParams.get('endDate') || '';
+    const startAt = searchParams.get('startAt');
+    const endBefore = searchParams.get('endBefore');
+    const utcTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+    if ([startAt, endBefore].some(value => value !== null && (!utcTimestamp.test(value) || Number.isNaN(Date.parse(value))))) {
+      return NextResponse.json({ success: false, error: 'Invalid check-in date range.' }, { status: 400 });
+    }
     const sortBy = searchParams.get('sortBy') || 'check_in_time';
     const sortOrder = searchParams.get('sortOrder') || 'desc';
     let checkIns: CheckIn[] = [];
@@ -182,7 +188,10 @@ export async function GET(request: NextRequest) {
       }
 
       // Apply date filter - support both single date and date range
-      if (date) {
+      if (startAt || endBefore) {
+        if (startAt) baseQuery = baseQuery.gte('check_in_time', startAt);
+        if (endBefore) baseQuery = baseQuery.lt('check_in_time', endBefore);
+      } else if (date) {
         const targetDate = new Date(date);
         targetDate.setHours(0, 0, 0, 0);
         const endOfDay = new Date(date);

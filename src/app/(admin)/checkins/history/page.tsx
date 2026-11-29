@@ -7,6 +7,19 @@ import { Modal } from '@/components/ui/modal';
 import PasscodeModal from '@/components/admin/PasscodeModal';
 import { useAuth } from '@/context/AuthContext';
 
+function localDateValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function startOfNextDay(value: string) {
+  const date = new Date(value + 'T00:00:00');
+  date.setDate(date.getDate() + 1);
+  return date;
+}
+
 interface CheckIn {
   id: string;
   customerName: string;
@@ -95,16 +108,13 @@ const CheckInHistoryPage: React.FC = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'cash' | 'card' | 'pos'>('cash');
 
   // Helper function to get current date in YYYY-MM-DD format
-  const getCurrentDate = () => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
-  };
+  const getCurrentDate = () => localDateValue(new Date());
 
   // Helper function to get default start date (last 30 days)
   const getDefaultStartDate = () => {
     const date = new Date();
     date.setDate(date.getDate() - 30); // Last 30 days
-    return date.toISOString().split('T')[0];
+    return localDateValue(date);
   };
 
   // Date search state - default to last 30 days for better performance
@@ -205,10 +215,10 @@ const CheckInHistoryPage: React.FC = () => {
 
       // Add date range parameters if they exist
       if (startDate) {
-        searchParams.append('startDate', startDate);
+        searchParams.append('startAt', new Date(startDate + 'T00:00:00').toISOString());
       }
       if (endDate) {
-        searchParams.append('endDate', endDate);
+        searchParams.append('endBefore', startOfNextDay(endDate).toISOString());
       }
 
       if (!user?.id) return;
@@ -505,10 +515,10 @@ const CheckInHistoryPage: React.FC = () => {
     if (startDate || endDate) {
       const checkInDate = new Date(checkIn.checkInTime);
       const start = startDate ? new Date(startDate + 'T00:00:00') : null;
-      const end = endDate ? new Date(endDate + 'T23:59:59') : null;
+      const end = endDate ? startOfNextDay(endDate) : null;
 
       if (start && checkInDate < start) return false;
-      if (end && checkInDate > end) return false;
+      if (end && checkInDate >= end) return false;
     }
 
     return true;
