@@ -1,5 +1,5 @@
 "use client";
-import { fetchLocationApi } from '@/lib/locationRequest';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { useState, useEffect } from 'react';
 import { Location } from '../types/location';
 
@@ -19,7 +19,7 @@ export const useLocation = (locationId?: string) => {
         setLoading(true);
         setError(null);
         
-        const response = await fetchLocationApi(`/api/admin/locations/${locationId}`);
+        const response = await authenticatedFetch(`/api/admin/locations/${locationId}`);
         const result = await response.json();
         
         if (result.success) {

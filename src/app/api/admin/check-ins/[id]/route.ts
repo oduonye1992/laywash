@@ -1,3 +1,4 @@
+import { requireActiveUser } from '@/lib/apiAuth';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -172,37 +173,8 @@ export async function GET(
     const { id } = await params;
     console.log('=== GET CHECK-IN API CALLED ===');
     
-    // Get current admin user from request header
-    const currentAdminId = request.headers.get('X-Admin-ID');
-
-    if (!currentAdminId) {
-      return NextResponse.json(
-        { success: false, error: 'Admin ID not provided in headers' },
-        { status: 400 }
-      );
-    }
-
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(currentAdminId)) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid admin ID format' },
-        { status: 400 }
-      );
-    }
-
-    // Verify that the admin user exists and has admin role
-    const { data: adminUser, error: adminError } = await supabaseAdmin
-      .from('users')
-      .select('id, role')
-      .eq('id', currentAdminId)
-      .single();
-
-    if (adminError || !adminUser) {
-      return NextResponse.json(
-        { success: false, error: 'Admin user not found' },
-        { status: 404 }
-      );
-    }
+    const auth = await requireActiveUser(request, supabaseAdmin);
+    if (auth.error) return auth.error;
 
     // Fetch the check-in with customer and vehicle information
     const { data: checkIn, error: checkInError } = await supabaseAdmin

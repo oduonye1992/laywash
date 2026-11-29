@@ -1,3 +1,4 @@
+import { getAdminLocationScope, requireActiveUser } from '@/lib/apiAuth';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { selectAll } from '@/lib/supabaseQuery';
@@ -92,40 +93,10 @@ function calculateEstimatedDuration(services: CheckInService[]): number {
 
 export async function GET(request: NextRequest) {
   try {
-    // Get current admin user from request header (optional for super admins)
-    const currentAdminId = request.headers.get('X-Admin-ID');
+    const auth = await requireActiveUser(request, supabaseAdmin);
+    if (auth.error) return auth.error;
     
-    let isSuperAdmin = false;
-    let locationAdminIds: string[] | null = null;
-    
-    // If admin ID is provided, check if they're a super admin and get location admins
-    if (currentAdminId) {
-      const { data: adminUser } = await supabaseAdmin
-        .from('users')
-        .select('role')
-        .eq('id', currentAdminId)
-        .single();
-      
-      isSuperAdmin = adminUser?.role === 'super_admin';
-      
-      // Get all admins at same location if not super admin
-      if (!isSuperAdmin) {
-        const { data: adminProfile } = await supabaseAdmin
-          .from('admin_profiles')
-          .select('location')
-          .eq('user_id', currentAdminId)
-          .single();
-        
-        if (adminProfile?.location) {
-          const { data: locationAdmins } = await supabaseAdmin
-            .from('admin_profiles')
-            .select('user_id')
-            .eq('location', adminProfile.location);
-          
-          locationAdminIds = locationAdmins?.map(a => a.user_id) || [];
-        }
-      }
-    }
+    const { adminIds: locationAdminIds } = await getAdminLocationScope(supabaseAdmin, auth.user);
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
@@ -198,7 +169,7 @@ export async function GET(request: NextRequest) {
         .order('id');
 
       // Filter by location (through assigned_admin_id)
-      if (locationAdminIds && locationAdminIds.length > 0) {
+      if (locationAdminIds) {
         baseQuery = baseQuery.in('assigned_admin_id', locationAdminIds);
       }
 
@@ -338,37 +309,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    // Get current admin user from request header
-    const currentAdminId = request.headers.get('X-Admin-ID');
-
-    if (!currentAdminId) {
-      return NextResponse.json(
-        { success: false, error: 'Admin ID not provided in headers' },
-        { status: 400 }
-      );
-    }
-
+    const auth = await requireActiveUser(request, supabaseAdmin);
+    if (auth.error) return auth.error;
+    const currentAdminId = auth.user.id;
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(currentAdminId)) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid admin ID format' },
-        { status: 400 }
-      );
-    }
-
-    // Verify that the admin user exists and has admin role
-    const { data: adminUser, error: adminError } = await supabaseAdmin
-      .from('users')
-      .select('id, role')
-      .eq('id', currentAdminId)
-      .single();
-
-    if (adminError || !adminUser) {
-      return NextResponse.json(
-        { success: false, error: 'Admin user not found' },
-        { status: 404 }
-      );
-    }
 
     const body = await request.json();
     const {
@@ -428,14 +372,6 @@ export async function POST(request: NextRequest) {
     if (workersError || !workers || workers.length !== workerIds.length) {
       return NextResponse.json(
         { success: false, error: 'One or more workers not found or invalid role' },
-        { status: 400 }
-      );
-    }
-    
-    // Validate admin ID
-    if (!currentAdminId) {
-      return NextResponse.json(
-        { success: false, error: 'Admin ID is required' },
         { status: 400 }
       );
     }

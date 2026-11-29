@@ -1,4 +1,5 @@
 "use client";
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/button/Button';
@@ -116,11 +117,7 @@ const NewCheckInPage: React.FC = () => {
     
     try {
       const today = new Date().toISOString().split('T')[0];
-      const response = await fetch(`/api/admin/check-ins?licensePlate=${encodeURIComponent(licensePlate)}&date=${today}`, {
-        headers: {
-          'X-Admin-ID': user.id,
-        },
-      });
+      const response = await authenticatedFetch(`/api/admin/check-ins?licensePlate=${encodeURIComponent(licensePlate)}&date=${today}`);
       const result = await response.json();
       
       if (result.success && result.checkIns && result.checkIns.length > 0) {
@@ -306,7 +303,7 @@ const NewCheckInPage: React.FC = () => {
   // Fetch washers from database
   const fetchWashers = async () => {
     try {
-      const response = await fetch('/api/admin/washers');
+      const response = await authenticatedFetch('/api/admin/washers');
       const result = await response.json();
       
       if (result.success) {
@@ -561,11 +558,10 @@ const NewCheckInPage: React.FC = () => {
     const estimatedDuration = calculateEstimatedDuration();
 
     try {
-      const response = await fetch('/api/admin/check-ins', {
+      const response = await authenticatedFetch('/api/admin/check-ins', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Admin-ID': user?.id || '',
         },
         body: JSON.stringify({
           ...formData,

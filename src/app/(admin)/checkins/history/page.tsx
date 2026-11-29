@@ -1,4 +1,5 @@
 "use client";
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Badge from '@/components/ui/badge/Badge';
 import Button from '@/components/ui/button/Button';
@@ -151,11 +152,7 @@ const CheckInHistoryPage: React.FC = () => {
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
 
-      const response = await fetch(`/api/admin/earnings?${params.toString()}`, {
-        headers: {
-          'X-Admin-ID': user.id,
-        },
-      });
+      const response = await authenticatedFetch(`/api/admin/earnings?${params.toString()}`);
       const data = await response.json();
 
       if (!response.ok) {
@@ -176,7 +173,7 @@ const CheckInHistoryPage: React.FC = () => {
   // Fetch washers from API
   const fetchWashers = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/washers');
+      const response = await authenticatedFetch('/api/admin/washers');
       const result = await response.json();
 
       if (result.success) {
@@ -215,11 +212,7 @@ const CheckInHistoryPage: React.FC = () => {
 
       if (!user?.id) return;
 
-      const response = await fetch(`/api/admin/check-ins?${searchParams.toString()}`, {
-        headers: {
-          'X-Admin-ID': user.id,
-        },
-      });
+      const response = await authenticatedFetch(`/api/admin/check-ins?${searchParams.toString()}`);
       const result = await response.json();
 
       if (result.success) {
@@ -796,11 +789,10 @@ const CheckInHistoryPage: React.FC = () => {
     try {
       setSendingSMS(checkInId);
 
-      const response = await fetch(`/api/admin/check-ins/${checkInId}/send-sms`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}/send-sms`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Admin-ID': user?.id || '',
         },
         body: JSON.stringify({
           phoneNumber: customerPhone

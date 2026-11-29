@@ -1,5 +1,5 @@
 "use client";
-import { fetchLocationApi } from '@/lib/locationRequest';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Location, LocationStats } from '../../../../types/location';
 import { PlusIcon, SearchIcon, EditIcon, TrashBinIcon, AlertIcon, CheckCircleIcon, CloseIcon, EyeIcon } from '../../../../icons';
@@ -57,7 +57,7 @@ const LocationsPage: React.FC = () => {
   const fetchLocations = async () => {
     try {
       setLoading(true);
-      const response = await fetchLocationApi('/api/admin/locations');
+      const response = await authenticatedFetch('/api/admin/locations');
       const result = await response.json();
       
       if (result.success) {
@@ -76,7 +76,7 @@ const LocationsPage: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await fetchLocationApi('/api/admin/locations/stats');
+      const response = await authenticatedFetch('/api/admin/locations/stats');
       const result = await response.json();
       
       if (result.success) {
@@ -91,7 +91,7 @@ const LocationsPage: React.FC = () => {
 
   const fetchUniqueLGAs = async () => {
     try {
-      const response = await fetchLocationApi('/api/admin/locations/lgas');
+      const response = await authenticatedFetch('/api/admin/locations/lgas');
       const result = await response.json();
       
       if (result.success) {
@@ -141,7 +141,7 @@ const LocationsPage: React.FC = () => {
     setSuccessMessage(null);
     
     try {
-      const response = await fetchLocationApi('/api/admin/locations', {
+      const response = await authenticatedFetch('/api/admin/locations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -181,7 +181,7 @@ const LocationsPage: React.FC = () => {
     setSuccessMessage(null);
     
     try {
-      const response = await fetchLocationApi(`/api/admin/locations/${editingLocation.id}`, {
+      const response = await authenticatedFetch(`/api/admin/locations/${editingLocation.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -212,7 +212,7 @@ const LocationsPage: React.FC = () => {
   const handleDeleteLocation = async (id: string) => {
     if (window.confirm('Are you sure you want to deactivate this location?')) {
       try {
-        const response = await fetchLocationApi(`/api/admin/locations/${id}`, {
+        const response = await authenticatedFetch(`/api/admin/locations/${id}`, {
           method: 'DELETE',
         });
         
