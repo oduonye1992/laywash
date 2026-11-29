@@ -14,14 +14,13 @@ You’ll need Node.js 20 or newer, npm, GNU Make, and a development Supabase pro
 
    Set `PROJECT_REF`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` for the same development Supabase project. The project reference is the 20-character subdomain in the project URL. Keep the service-role key server-side. The notification settings are optional unless you use SMS or email.
 
-2. For a fresh development database, sign in to the Supabase CLI and run setup.
+2. For a fresh development database, open **Connect → Session pooler** in the Supabase dashboard. Copy the IPv4 connection string on port `5432` to `SUPABASE_POOLER_URL` in `.env.local` and fill in the PostgreSQL database password. URL-encode any special characters in the password. Then run setup.
 
    ```sh
-   npx --yes supabase@3.4.0 login
    make setup
    ```
 
-   Setup reads `PROJECT_REF` from `.env.local`, installs npm dependencies, applies the SQL migrations, and seeds two demo services. If your database is already set up, use `make install` to install dependencies.
+   Setup installs npm dependencies, applies the SQL migrations through the pooler, and seeds two demo services. The remote migration and dump targets also use this connection. If your database is already set up, use `make install` to install dependencies.
 
 3. Start the development server.
 
