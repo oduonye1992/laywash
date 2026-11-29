@@ -222,6 +222,7 @@ const CheckInHistoryPage: React.FC = () => {
           customerName: checkIn.customerName,
           customerPhone: checkIn.customerPhone,
           licensePlate: checkIn.licensePlate,
+          tagNumber: checkIn.tagNumber,
           vehicleType: checkIn.vehicleType,
           vehicleColor: checkIn.vehicleColor,
           vehicleMake: checkIn.vehicleMake,
@@ -1276,6 +1277,12 @@ const CheckInHistoryPage: React.FC = () => {
                       <p className="text-gray-600 dark:text-gray-400">License Plate</p>
                       <p className="font-medium text-gray-900 dark:text-white">{checkIn.licensePlate}</p>
                     </div>
+                    {checkIn.tagNumber && (
+                      <div>
+                        <p className="text-gray-600 dark:text-gray-400">Tag</p>
+                        <p className="font-medium tabular-nums text-gray-900 dark:text-white">{checkIn.tagNumber}</p>
+                      </div>
+                    )}
                     {checkIn.reason && (
                       <div>
                         <p className="text-gray-600 dark:text-gray-400">Reason</p>
