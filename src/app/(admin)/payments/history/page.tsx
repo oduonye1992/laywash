@@ -162,7 +162,7 @@ const PaymentHistoryPage: React.FC = () => {
 
   const handleMarkAsPaid = async (paymentId: string) => {
     try {
-      const response = await fetch(`/api/admin/check-ins/${paymentId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${paymentId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

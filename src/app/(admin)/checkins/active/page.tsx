@@ -268,7 +268,7 @@ const ActiveCheckInsPage: React.FC = () => {
         requestBody.reason = reason;
       }
 
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -370,7 +370,7 @@ const ActiveCheckInsPage: React.FC = () => {
 
   const handleAssignWasher = async (checkInId: string, washerId: string) => {
     try {
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

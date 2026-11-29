@@ -359,7 +359,7 @@ export async function POST(request: NextRequest) {
     const serviceItems = services as CheckInServiceItem[];
     const tagIds = new Set<string>();
     for (const service of serviceItems) {
-      if (!service?.serviceData?.id || !service.serviceData.name) {
+      if (!uuidRegex.test(service?.serviceData?.id) || !service.serviceData.name) {
         return NextResponse.json({ success: false, error: 'Choose a valid service.' }, { status: 400 });
       }
       if (typeof service.tagId !== 'string' || !uuidRegex.test(service.tagId)) {
@@ -419,11 +419,8 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // A single insert keeps multi-service check-ins and tag claims atomic.
-    const checkInRows = serviceItems.map(service => {
-      const serviceDuration = service.serviceData.duration || 30;
-      const serviceAmount = service.serviceData.price || 0;
-      return {
+    const entries = serviceItems.map(service => ({
+      check_in: {
         customer_id: customerId || null,
         license_plate: licensePlate,
         vehicle_type: vehicleType,
@@ -436,23 +433,32 @@ export async function POST(request: NextRequest) {
         assigned_washer_id: service.workerId,
         tag_id: service.tagId.toLowerCase(),
         assigned_admin_id: currentAdminId,
-        estimated_completion_time: new Date(Date.now() + (serviceDuration * 60 * 1000)).toISOString(),
-        total_amount: serviceAmount,
+        estimated_completion_time: new Date(Date.now() + ((service.serviceData.duration || 30) * 60 * 1000)).toISOString(),
+        total_amount: service.serviceData.price || 0,
         user_code: userCode || null,
         passcode: securityCode,
         reason,
-        status: 'pending',
-        payment_status: 'pending',
-        check_in_time: new Date().toISOString()
-      };
-    }).sort((left, right) => left.tag_id.localeCompare(right.tag_id));
+      },
+      service: {
+        service_id: service.serviceData.id,
+        service_name: service.serviceData.name,
+        price: service.serviceData.price,
+        duration: service.serviceData.duration,
+      },
+    }));
 
     const { data: checkIns, error: checkInError } = await supabaseAdmin
-      .from('car_check_ins')
-      .insert(checkInRows)
-      .select('*, worker_tags (tag_number)');
+      .rpc('save_tagged_check_ins_with_services', { entries });
 
     if (checkInError) {
+      if (checkInError.code === 'PT422') {
+        const service = serviceItems.find(item => item.serviceData.id.toLowerCase() === checkInError.details);
+        const error = service
+          ? `${service.serviceData.name} is no longer available. Choose another service.`
+          : checkInError.message;
+        return NextResponse.json({ success: false, error }, { status: 422 });
+      }
+
       if (checkInError.code === 'PT409' || (checkInError.code === '23505' && checkInError.message.includes('car_check_ins_held_worker_tag_idx'))) {
         const service = serviceItems.find(item => checkInError.details?.includes(item.tagId.toLowerCase()));
         return NextResponse.json({
@@ -468,7 +474,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to create check-ins.' }, { status: 500 });
     }
 
-    const checkInsByTag = new Map(checkIns.map(checkIn => [checkIn.tag_id, checkIn]));
+    const savedRows: (CheckIn & { tag_id: string; tag_number: string })[] = checkIns;
+    const checkInsByTag = new Map(savedRows.map(checkIn => [checkIn.tag_id, checkIn]));
     const createdCheckIns = serviceItems.map(service => ({
       checkIn: checkInsByTag.get(service.tagId.toLowerCase())!,
       service,
@@ -490,7 +497,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create service records for each check-in
+    // Calculate income and store materials for each saved check-in
     for (const { checkIn, service } of createdCheckIns) {
       // Fetch service details including commission percentages from services table
       const { data: serviceDetails, error: serviceDetailsError } = await supabaseAdmin
@@ -520,25 +527,6 @@ export async function POST(request: NextRequest) {
         washerIncome = (service.serviceData.price * serviceDetails.washer_commission_percentage) / 100;
       }
       
-      const checkInService = {
-        check_in_id: checkIn.id,
-        service_id: service.serviceData.id,
-        service_name: service.serviceData.name,
-        price: service.serviceData.price,
-        // company_income: companyIncome,
-        // washer_income: washerIncome,
-        duration: service.serviceData.duration
-      };
-
-      const { error: servicesError } = await supabaseAdmin
-        .from('check_in_services')
-        .insert(checkInService);
-
-      if (servicesError) {
-        console.error('Error creating check-in service for:', service.serviceData.name, servicesError);
-        // Note: We don't fail here as the check-in was created successfully
-      }
-
       // Update the check-in with the calculated incomes
       const updateData: { company_income?: number; washer_income?: number } = {};
       // Always set company_income, even if it's 0 (for customers with bonus)
@@ -608,7 +596,7 @@ console.log('Check-in materials:', checkInMaterials);
       checkIns: createdCheckIns.map(({ checkIn, service }) => ({
         id: checkIn.id,
         serviceName: service.serviceData.name,
-        tagNumber: checkIn.worker_tags?.tag_number ?? null,
+        tagNumber: checkIn.tag_number,
         workerId: service.workerId,
         customerId: checkIn.customer_id,
         licensePlate: checkIn.license_plate,

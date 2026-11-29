@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { getAdminLocation, requireActiveUser } from '@/lib/apiAuth';
+import { selectAll } from '@/lib/supabaseQuery';
 import { normalizeWorkerTagNumber, workerTagNumberPattern, type WorkerTag } from '@/lib/workerTags';
 
 const supabaseAdmin = createClient(
@@ -8,6 +9,8 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { persistSession: false, autoRefreshToken: false } }
 );
+
+type WorkerTagRow = { id: string; tag_number: string; created_at: string };
 
 const tagFields = 'id, tag_number, created_at';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -25,7 +28,7 @@ async function requireTagLocation(request: Request) {
   return { location };
 }
 
-function toTag(row: { id: string; tag_number: string; created_at: string }, available: boolean): WorkerTag {
+function toTag(row: WorkerTagRow, available: boolean): WorkerTag {
   return { id: row.id, tagNumber: row.tag_number, createdAt: row.created_at, available };
 }
 
@@ -35,19 +38,25 @@ export async function GET(request: Request) {
     if (scope.error) return scope.error;
 
     const availableOnly = new URL(request.url).searchParams.get('available') === 'true';
-    const availableTags = await supabaseAdmin.rpc('available_worker_tags', { admin_location_id: scope.location });
-    if (availableTags.error) throw availableTags.error;
+    const location = scope.location;
+    const availableTags = selectAll<WorkerTagRow>(() =>
+      supabaseAdmin.rpc('available_worker_tags', { admin_location_id: location })
+        .order('tag_number')
+    );
 
     if (availableOnly) {
-      return NextResponse.json({ success: true, tags: availableTags.data.map((row: Parameters<typeof toTag>[0]) => toTag(row, true)) });
+      return NextResponse.json({ success: true, tags: (await availableTags).map(row => toTag(row, true)) });
     }
 
-    const { data, error } = await supabaseAdmin.from('worker_tags').select(tagFields)
-      .eq('location_id', scope.location).is('archived_at', null).order('created_at', { ascending: false });
-    if (error) throw error;
+    const [activeRows, availableRows] = await Promise.all([
+      selectAll<WorkerTagRow>(() => supabaseAdmin.from('worker_tags').select(tagFields)
+        .eq('location_id', location).is('archived_at', null)
+        .order('created_at', { ascending: false }).order('id')),
+      availableTags,
+    ]);
 
-    const availableIds = new Set(availableTags.data.map((row: { id: string }) => row.id));
-    return NextResponse.json({ success: true, tags: data.map(row => toTag(row, availableIds.has(row.id))) });
+    const availableIds = new Set(availableRows.map(row => row.id));
+    return NextResponse.json({ success: true, tags: activeRows.map(row => toTag(row, availableIds.has(row.id))) });
   } catch (error) {
     console.error('Load worker tags failed:', error);
     return fail('Could not load tags. Please try again.', 500);

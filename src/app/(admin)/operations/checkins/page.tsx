@@ -90,7 +90,7 @@ const OperationsCheckInsPage: React.FC = () => {
 
   const handleStatusUpdate = async (checkInId: string, newStatus: string) => {
     try {
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -114,7 +114,7 @@ const OperationsCheckInsPage: React.FC = () => {
 
   const handlePaymentUpdate = async (checkInId: string, paymentMethod: string) => {
     try {
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

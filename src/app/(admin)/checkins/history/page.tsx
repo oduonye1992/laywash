@@ -543,14 +543,13 @@ const CheckInHistoryPage: React.FC = () => {
 
       console.log('Updating check-in status to in_progress:', checkInId);
 
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          status: 'in_progress',
-          userId: user?.id // Include user ID for role verification
+          status: 'in_progress'
         }),
       });
 
@@ -585,7 +584,7 @@ const CheckInHistoryPage: React.FC = () => {
     try {
       setIsUpdatingPayment(selectedCheckInId);
 
-      const response = await fetch(`/api/admin/check-ins/${selectedCheckInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${selectedCheckInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -678,7 +677,7 @@ const CheckInHistoryPage: React.FC = () => {
         requestBody.reason = reason;
       }
 
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -771,7 +770,7 @@ const CheckInHistoryPage: React.FC = () => {
 
   const handleAssignWasher = async (checkInId: string, washerId: string) => {
     try {
-      const response = await fetch(`/api/admin/check-ins/${checkInId}`, {
+      const response = await authenticatedFetch(`/api/admin/check-ins/${checkInId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
