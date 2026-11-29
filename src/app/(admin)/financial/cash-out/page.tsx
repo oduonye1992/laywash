@@ -1,4 +1,5 @@
 "use client";
+import { fetchLocationApi } from '@/lib/locationRequest';
 import React, { useState, useEffect, useCallback } from 'react';
 import Button from '@/components/ui/button/Button';
 import { useAuth } from '@/context/AuthContext';
@@ -71,7 +72,7 @@ const CashOutPage: React.FC = () => {
   // Fetch locations
   const fetchLocations = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/locations');
+      const response = await fetchLocationApi('/api/admin/locations');
       const data = await response.json();
       
       if (data.success) {
