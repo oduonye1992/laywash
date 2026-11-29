@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := dev
 
 SUPABASE ?= npx --yes supabase@3.4.0
-PROJECT_REF ?=
+# Read the project reference without loading other environment values.
+PROJECT_REF ?= $(strip $(shell sed -n 's/^[[:space:]]*PROJECT_REF[[:space:]]*=//p' .env.local 2>/dev/null | tail -n 1 | cut -d '\#' -f 1))
 DUMP_DIR ?= $(CURDIR)/../laywash-dumps
 export PROJECT_REF DUMP_DIR
 
@@ -44,6 +45,6 @@ dump-data: check-project
 
 check-project:
 	@if ! printf '%s\n' "$$PROJECT_REF" | grep -Eq '^[a-z0-9]{20}$$'; then \
-		printf '%s\n' 'Set PROJECT_REF to the 20-character Supabase project reference.' >&2; \
+		printf '%s\n' 'Set PROJECT_REF in .env.local to the 20-character Supabase project reference.' >&2; \
 		exit 1; \
 	fi

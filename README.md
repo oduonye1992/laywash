@@ -12,16 +12,16 @@ You’ll need Node.js 20 or newer, npm, GNU Make, and a development Supabase pro
    cp .env.example .env.local
    ```
 
-   Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` using your development project’s URL and API keys. Keep the service-role key server-side. The notification settings are optional unless you use SMS or email.
+   Set `PROJECT_REF`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` for the same development Supabase project. The project reference is the 20-character subdomain in the project URL. Keep the service-role key server-side. The notification settings are optional unless you use SMS or email.
 
-2. For a fresh development database, sign in to the Supabase CLI and run setup with your project reference.
+2. For a fresh development database, sign in to the Supabase CLI and run setup.
 
    ```sh
    npx --yes supabase@3.4.0 login
-   make setup PROJECT_REF=your-development-project-ref
+   make setup
    ```
 
-   Setup installs npm dependencies, applies the SQL migrations, and seeds two demo services. If your database is already set up, use `make install` to install dependencies.
+   Setup reads `PROJECT_REF` from `.env.local`, installs npm dependencies, applies the SQL migrations, and seeds two demo services. If your database is already set up, use `make install` to install dependencies.
 
 3. Start the development server.
 
