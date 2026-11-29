@@ -20,7 +20,7 @@ You’ll need Node.js 20 or newer, npm, GNU Make, and a development Supabase pro
    make setup
    ```
 
-   Setup installs npm dependencies, applies the SQL migrations through the pooler, and seeds two demo services. The remote migration and dump targets also use this connection. If your database is already set up, use `make install` to install dependencies.
+   Setup installs npm dependencies and applies the SQL migrations through the pooler. The remote migration and dump targets also use this connection. If your database is already set up, use `make install` to install dependencies.
 
 3. Start the development server.
 
@@ -28,7 +28,7 @@ You’ll need Node.js 20 or newer, npm, GNU Make, and a development Supabase pro
    make dev
    ```
 
-Open [http://localhost:3000](http://localhost:3000). Sign-in requires a Supabase Auth account with a matching row in `public.users`.
+Open [http://localhost:3000](http://localhost:3000). Sign-in requires a Supabase Auth account with a matching row in `public.users`. Super admins can add services under **Operations → Services → Add Service**.
 
 ## Run a production build locally
 

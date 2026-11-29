@@ -11,7 +11,7 @@ export PROJECT_REF SUPABASE_POOLER_URL DUMP_DIR
 .PHONY: setup install dev build start migrate migrate-local dump-schema dump-data check-project check-pooler
 
 setup: check-pooler install
-	$(SUPABASE) db push --remote="$$SUPABASE_POOLER_URL" --skip-vault --include-seed --yes
+	$(SUPABASE) db push --remote="$$SUPABASE_POOLER_URL" --skip-vault --yes
 
 install:
 	npm ci
