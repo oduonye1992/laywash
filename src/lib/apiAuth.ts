@@ -47,27 +47,31 @@ export async function getAdminLocationScope(
     return { location: null, adminIds: null };
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from('admin_profiles')
-    .select('location')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  if (profileError) throw profileError;
-
-  if (!profile?.location) {
+  const location = await getAdminLocation(supabase, user.id);
+  if (!location) {
     return { location: null, adminIds: [user.id] };
   }
 
   const { data: locationAdmins, error: locationError } = await supabase
     .from('admin_profiles')
     .select('user_id')
-    .eq('location', profile.location);
+    .eq('location', location);
 
   if (locationError) throw locationError;
 
   return {
-    location: profile.location,
+    location,
     adminIds: [...new Set([user.id, ...locationAdmins.map(admin => admin.user_id)])],
   };
+}
+
+export async function getAdminLocation(supabase: SupabaseClient, userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('admin_profiles')
+    .select('location')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data?.location ?? null;
 }

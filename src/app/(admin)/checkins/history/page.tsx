@@ -12,6 +12,7 @@ interface CheckIn {
   customerName: string;
   customerPhone: string;
   licensePlate: string;
+  tagNumber?: string | null;
   vehicleType: string;
   vehicleColor: string;
   vehicleMake?: string;
@@ -1766,6 +1767,12 @@ const CheckInHistoryPage: React.FC = () => {
                     <div>
                       <p className="text-sm text-gray-600 dark:text-gray-400">Assigned Washer</p>
                       <p className="font-medium text-gray-900 dark:text-white">{selectedCheckIn.assignedWasher}</p>
+                    </div>
+                  )}
+                  {selectedCheckIn.tagNumber && (
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">Tag</p>
+                      <p className="font-medium tabular-nums text-gray-900 dark:text-white">{selectedCheckIn.tagNumber}</p>
                     </div>
                   )}
                   {selectedCheckIn.assignedAdmin && (

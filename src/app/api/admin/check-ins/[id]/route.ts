@@ -181,6 +181,7 @@ export async function GET(
       .from('car_check_ins')
       .select(`
         *,
+        worker_tags (tag_number),
         customers (
           id,
           name,
@@ -229,6 +230,7 @@ export async function GET(
       customerEmail: checkIn.customers?.email || '',
       customerPhone: checkIn.customers?.phone || '',
       licensePlate: checkIn.license_plate,
+      tagNumber: checkIn.worker_tags?.tag_number ?? null,
       vehicleType: checkIn.vehicle_type,
       vehicleColor: checkIn.vehicle_color,
       vehicleModel: checkIn.vehicle_model,
@@ -561,6 +563,10 @@ export async function PATCH(
         )
       `)
       .single();
+
+    if (error?.code === 'PT409' || (error?.code === '23505' && error.message.includes('car_check_ins_held_worker_tag_idx'))) {
+      return NextResponse.json({ success: false, error: 'The tag on this check-in is no longer available.' }, { status: 409 });
+    }
 
     if (error) {
       console.error('Update check-in error:', error);

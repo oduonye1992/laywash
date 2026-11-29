@@ -9,6 +9,7 @@ import TextArea from '@/components/form/input/TextArea';
 import Label from '@/components/form/Label';
 import { useAuth } from '@/context/AuthContext';
 import { Customer } from '@/types/carwash';
+import type { WorkerTag } from '@/lib/workerTags';
 
 interface CheckInFormData {
   customerId: string;
@@ -23,6 +24,7 @@ interface CheckInFormData {
   services: Array<{
     serviceId: string;
     workerId: string;
+    tagId: string;
     customPrice?: number;
     materials: Array<{
       materialId: string;
@@ -58,6 +60,10 @@ const FormField: React.FC<{
 const NewCheckInPage: React.FC = () => {
   const router = useRouter();
   const { searchCustomers, user } = useAuth();
+  const [availableTags, setAvailableTags] = useState<WorkerTag[]>([]);
+  const [isLoadingTags, setIsLoadingTags] = useState(true);
+  const [tagLoadError, setTagLoadError] = useState('');
+  const [unavailableServiceId, setUnavailableServiceId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [success, setSuccess] = useState('');
@@ -206,7 +212,15 @@ const NewCheckInPage: React.FC = () => {
       ...prev,
       services: prev.services.some(s => s.serviceId === serviceId)
         ? prev.services.filter(s => s.serviceId !== serviceId)
-        : [...prev.services, { serviceId, workerId: '', customPrice: undefined, materials: [] }]
+        : [...prev.services, { serviceId, workerId: '', tagId: '', customPrice: undefined, materials: [] }]
+    }));
+  };
+
+  const handleTagAssignment = (serviceId: string, tagId: string) => {
+    setUnavailableServiceId(current => current === serviceId ? null : current);
+    setFormData(current => ({
+      ...current,
+      services: current.services.map(service => service.serviceId === serviceId ? { ...service, tagId } : service),
     }));
   };
 
@@ -354,6 +368,39 @@ const NewCheckInPage: React.FC = () => {
       setServiceMaterials(prev => ({ ...prev, [serviceId]: [] }));
     }
   }, []);
+
+  const refreshTags = useCallback(async (signal?: AbortSignal) => {
+    setIsLoadingTags(true);
+    setTagLoadError('');
+    try {
+      const response = await authenticatedFetch('/api/admin/worker-tags?available=true', { signal });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (signal?.aborted) return;
+
+      const tags: WorkerTag[] = result.tags;
+      const tagIds = new Set(tags.map(tag => tag.id));
+      setAvailableTags(tags);
+      setFormData(current => ({
+        ...current,
+        services: current.services.map(service =>
+          service.tagId && !tagIds.has(service.tagId) ? { ...service, tagId: '' } : service
+        ),
+      }));
+    } catch (error) {
+      if (!signal?.aborted) {
+        setTagLoadError(error instanceof Error ? error.message : 'Could not load tags.');
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoadingTags(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshTags(controller.signal);
+    return () => controller.abort();
+  }, [refreshTags]);
 
   // Load services and washers on component mount
   useEffect(() => {
@@ -537,6 +584,12 @@ const NewCheckInPage: React.FC = () => {
         return;
       }
 
+      if (!serviceItem.tagId) {
+        setError(`Choose a tag for ${service.name}.`);
+        setIsSubmitting(false);
+        return;
+      }
+
       // For $0 services, custom price is required
       if (service.price === 0 && (!serviceItem.customPrice || serviceItem.customPrice <= 0)) {
         setError(`Custom price is required for service: ${service.name}`);
@@ -620,6 +673,18 @@ const NewCheckInPage: React.FC = () => {
         }, 2000);
       } else {
         setError(result.error || 'Failed to create check-in');
+        if (response.status === 409) {
+          if (result.serviceId) {
+            setUnavailableServiceId(result.serviceId);
+            setFormData(current => ({
+              ...current,
+              services: current.services.map(service =>
+                service.serviceId === result.serviceId ? { ...service, tagId: '' } : service
+              ),
+            }));
+          }
+          void refreshTags();
+        }
       }
     } catch (err) {
       console.error('Error creating check-in:', err);
@@ -928,6 +993,7 @@ const NewCheckInPage: React.FC = () => {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
             Services
           </h2>
+          {tagLoadError && <p role="alert" className="mb-4 text-sm text-error-600 dark:text-error-400">{tagLoadError}</p>}
           {isLoadingServices ? (
             <div className="text-center py-8">
               <p className="text-gray-600 dark:text-gray-400">Loading services...</p>
@@ -999,6 +1065,29 @@ const NewCheckInPage: React.FC = () => {
                             }}
                             className="mt-1"
                           />
+                        </div>
+
+                        <div>
+                          <Label htmlFor={`tag-${service.id}`}>Tag *</Label>
+                          <div className="mt-1 flex flex-wrap items-start gap-3">
+                            <div className="min-w-40 flex-1">
+                              <Select
+                                id={`tag-${service.id}`}
+                                options={availableTags.filter(tag => !formData.services.some(item => item.serviceId !== service.id && item.tagId === tag.id))
+                                  .map(tag => ({ value: tag.id, label: tag.tagNumber }))}
+                                placeholder={isLoadingTags ? 'Loading tags…' : availableTags.length ? 'Select an available tag' : 'No available tags'}
+                                value={selectedService?.tagId || ''}
+                                onChange={value => handleTagAssignment(service.id, value)}
+                                disabled={isLoadingTags || Boolean(tagLoadError)}
+                              />
+                            </div>
+                            <Button size="sm" variant="outline" disabled={isLoadingTags} onClick={() => void refreshTags()}>
+                              Refresh tags
+                            </Button>
+                          </div>
+                          {unavailableServiceId === service.id && (
+                            <p role="alert" className="mt-2 text-sm text-error-600 dark:text-error-400">This tag was taken. Choose another tag.</p>
+                          )}
                         </div>
 
                         {/* Materials Assignment - Optional (workers can handle on their end) */}

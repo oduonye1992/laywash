@@ -1,4 +1,4 @@
-import { getAdminLocationScope, requireActiveUser } from '@/lib/apiAuth';
+import { getAdminLocation, getAdminLocationScope, requireActiveUser } from '@/lib/apiAuth';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { selectAll } from '@/lib/supabaseQuery';
@@ -14,6 +14,7 @@ interface ServiceData {
 interface CheckInServiceItem {
   serviceId: string;
   workerId: string;
+  tagId: string;
   materials: Array<{
     materialId: string;
     materialName: string;
@@ -60,6 +61,7 @@ interface CheckIn {
   assigned_washer_id?: string;
   passcode?: string;
   washer_completion_status?: boolean;
+  worker_tags?: { tag_number: string } | null;
   assigned_admin?: { name?: string };
   total_amount: number;
   remarks?: string;
@@ -140,6 +142,7 @@ export async function GET(request: NextRequest) {
         assigned_washer_id,
         assigned_admin_id,
         customer_id,
+        worker_tags (tag_number),
         washer_completion_status,
         created_at,
         updated_at,
@@ -261,6 +264,7 @@ export async function GET(request: NextRequest) {
       customerName: checkIn.customers?.name || 'Walk-in Customer',
       customerPhone: checkIn.customers?.phone || checkIn.customers?.email || 'N/A',
       licensePlate: checkIn.license_plate,
+      tagNumber: checkIn.worker_tags?.tag_number ?? null,
       vehicleType: checkIn.vehicle_type,
       vehicleMake: checkIn.vehicle_make || 'N/A',
       washType: checkIn.wash_type,
@@ -332,13 +336,40 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // Validate required fields
-    if (!licensePlate || !vehicleType || !washType || !services || services.length === 0) {
+    if (!licensePlate || !vehicleType || !washType || !Array.isArray(services) || services.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Missing required fields' },
         { status: 400 }
       );
     }
 
+
+    const serviceItems = services as CheckInServiceItem[];
+    const tagIds = new Set<string>();
+    for (const service of serviceItems) {
+      if (!service?.serviceData?.id || !service.serviceData.name) {
+        return NextResponse.json({ success: false, error: 'Choose a valid service.' }, { status: 400 });
+      }
+      if (typeof service.tagId !== 'string' || !uuidRegex.test(service.tagId)) {
+        return NextResponse.json({
+          success: false, error: `Choose a tag for ${service.serviceData.name}.`, serviceId: service.serviceId
+        }, { status: 400 });
+      }
+
+      const tagId = service.tagId.toLowerCase();
+      if (tagIds.has(tagId)) {
+        return NextResponse.json({
+          success: false, error: 'Choose a different tag for each service.', serviceId: service.serviceId
+        }, { status: 400 });
+      }
+      tagIds.add(tagId);
+    }
+
+    if (!(await getAdminLocation(supabaseAdmin, currentAdminId))) {
+      return NextResponse.json({
+        success: false, error: 'Your admin account needs an assigned location before you can use tags.'
+      }, { status: 403 });
+    }
 
     // Validate that all services have workers assigned
     const servicesWithoutWorkers = services.filter((service: CheckInServiceItem) => !service.workerId);
@@ -376,14 +407,11 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // Create separate check-ins for each service
-    const createdCheckIns = [];
-    
-    for (const service of services) {
-      const serviceDuration = service.serviceData.duration || 30; // Default 30 minutes if not specified
+    // A single insert keeps multi-service check-ins and tag claims atomic.
+    const checkInRows = serviceItems.map(service => {
+      const serviceDuration = service.serviceData.duration || 30;
       const serviceAmount = service.serviceData.price || 0;
-      
-      const insertData = {
+      return {
         customer_id: customerId || null,
         license_plate: licensePlate,
         vehicle_type: vehicleType,
@@ -394,6 +422,7 @@ export async function POST(request: NextRequest) {
         remarks,
         valuable_items: valuableItems,
         assigned_washer_id: service.workerId,
+        tag_id: service.tagId.toLowerCase(),
         assigned_admin_id: currentAdminId,
         estimated_completion_time: new Date(Date.now() + (serviceDuration * 60 * 1000)).toISOString(),
         total_amount: serviceAmount,
@@ -404,26 +433,34 @@ export async function POST(request: NextRequest) {
         payment_status: 'pending',
         check_in_time: new Date().toISOString()
       };
-      
-      console.log('Creating check-in for service:', service.serviceData.name, 'with worker:', service.workerId);
+    }).sort((left, right) => left.tag_id.localeCompare(right.tag_id));
 
-      const { data: checkIn, error: checkInError } = await supabaseAdmin
-        .from('car_check_ins')
-        .insert(insertData)
-        .select()
-        .single();
+    const { data: checkIns, error: checkInError } = await supabaseAdmin
+      .from('car_check_ins')
+      .insert(checkInRows)
+      .select('*, worker_tags (tag_number)');
 
-      if (checkInError) {
-        console.error('Error creating check-in for service:', service.serviceData.name, checkInError);
-        return NextResponse.json(
-          { success: false, error: `Failed to create check-in for service: ${service.serviceData.name}` },
-          { status: 500 }
-        );
+    if (checkInError) {
+      if (checkInError.code === 'PT409' || (checkInError.code === '23505' && checkInError.message.includes('car_check_ins_held_worker_tag_idx'))) {
+        const service = serviceItems.find(item => checkInError.details?.includes(item.tagId.toLowerCase()));
+        return NextResponse.json({
+          success: false,
+          error: service
+            ? `The tag for ${service.serviceData.name} is no longer available. Choose another tag.`
+            : 'A selected tag is no longer available. Refresh the tags and try again.',
+          serviceId: service?.serviceId,
+        }, { status: 409 });
       }
-      
-      createdCheckIns.push({ checkIn, service });
+
+      console.error('Error creating check-ins:', checkInError);
+      return NextResponse.json({ success: false, error: 'Failed to create check-ins.' }, { status: 500 });
     }
 
+    const checkInsByTag = new Map(checkIns.map(checkIn => [checkIn.tag_id, checkIn]));
+    const createdCheckIns = serviceItems.map(service => ({
+      checkIn: checkInsByTag.get(service.tagId.toLowerCase())!,
+      service,
+    }));
 
     // Check if customer has a bonus
     let customerHasBonus = false;
@@ -559,6 +596,7 @@ console.log('Check-in materials:', checkInMaterials);
       checkIns: createdCheckIns.map(({ checkIn, service }) => ({
         id: checkIn.id,
         serviceName: service.serviceData.name,
+        tagNumber: checkIn.worker_tags?.tag_number ?? null,
         workerId: service.workerId,
         customerId: checkIn.customer_id,
         licensePlate: checkIn.license_plate,
