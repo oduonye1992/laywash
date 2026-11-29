@@ -2,6 +2,7 @@ import { getAdminLocation, getAdminLocationScope, requireActiveUser } from '@/li
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { selectAll } from '@/lib/supabaseQuery';
+import { normalizeWorkerTagNumber } from '@/lib/workerTags';
 
 // Define proper types
 interface ServiceData {
@@ -248,6 +249,7 @@ export async function GET(request: NextRequest) {
     // Text search runs in memory; Supabase OR filters across joined tables are unreliable
     if (search) {
       const searchLower = search.toLowerCase();
+      const tagQuery = normalizeWorkerTagNumber(search);
       checkIns = checkIns.filter(checkIn => {
         const customerName = checkIn.customers?.name || '';
         const customerPhone = checkIn.customers?.phone || '';
@@ -258,6 +260,7 @@ export async function GET(request: NextRequest) {
         return customerName.toLowerCase().includes(searchLower) ||
                customerPhone.toLowerCase().includes(searchLower) ||
                plate.toLowerCase().includes(searchLower) ||
+               (tagQuery !== '' && checkIn.worker_tags?.tag_number.includes(tagQuery)) ||
                userCode.toLowerCase().includes(searchLower) ||
                passcode.toLowerCase().includes(searchLower);
       });

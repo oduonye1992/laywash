@@ -1,5 +1,6 @@
 "use client";
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { normalizeWorkerTagNumber } from '@/lib/workerTags';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Badge from '@/components/ui/badge/Badge';
 import Button from '@/components/ui/button/Button';
@@ -505,10 +506,11 @@ const CheckInHistoryPage: React.FC = () => {
       const matchesName = checkIn.customerName.toLowerCase().includes(query);
       const matchesPhone = checkIn.customerPhone.toLowerCase().includes(query);
       const matchesPlate = checkIn.licensePlate.toLowerCase().includes(query);
+      const matchesTag = checkIn.tagNumber?.includes(normalizeWorkerTagNumber(query));
       const matchesWasher = checkIn.assignedWasher?.toLowerCase().includes(query) || false;
       const matchesCode = (checkIn.userCode || '').toLowerCase().includes(query) ||
         (checkIn.passcode || '').toLowerCase().includes(query);
-      if (!matchesName && !matchesPhone && !matchesPlate && !matchesWasher && !matchesCode) return false;
+      if (!matchesName && !matchesPhone && !matchesPlate && !matchesTag && !matchesWasher && !matchesCode) return false;
     }
 
     // Then filter by date range if dates are selected
@@ -1103,7 +1105,7 @@ const CheckInHistoryPage: React.FC = () => {
             <div className="flex-1">
               <input
                 type="text"
-                placeholder="Search by customer name, phone, license plate, or washer..."
+                placeholder="Search by name, phone, license plate, tag, or washer…"
                 value={searchQuery}
                 onChange={handleSearchChange}
                 className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
