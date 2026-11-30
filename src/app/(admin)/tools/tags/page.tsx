@@ -124,11 +124,11 @@ This will remove the tag from the active list and the check-in dropdown. It will
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder="7 digits"
+                placeholder="6 digits"
                 value={tagNumber}
                 required
                 error={tagNumber.length > 0 && !validNumber}
-                hint={tagNumber.length > 0 && !validNumber ? 'Enter exactly seven digits.' : undefined}
+                hint={tagNumber.length > 0 && !validNumber ? 'Enter exactly six digits.' : undefined}
                 onChange={event => setTagNumber(normalizeWorkerTagNumber(event.target.value))}
               />
             </div>

@@ -3,13 +3,14 @@ import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/button/Button';
+import SearchableSelect from '@/components/ui/SearchableSelect';
 import InputField from '@/components/form/input/InputField';
 import Select from '@/components/form/Select';
 import TextArea from '@/components/form/input/TextArea';
 import Label from '@/components/form/Label';
 import { useAuth } from '@/context/AuthContext';
 import { Customer } from '@/types/carwash';
-import type { WorkerTag } from '@/lib/workerTags';
+import { normalizeWorkerTagNumber, type WorkerTag } from '@/lib/workerTags';
 
 interface CheckInFormData {
   customerId: string;
@@ -1007,6 +1008,9 @@ const NewCheckInPage: React.FC = () => {
               {availableServices.map((service) => {
                 const isSelected = formData.services.some(s => s.serviceId === service.id);
                 const selectedService = formData.services.find(s => s.serviceId === service.id);
+                const tagOptions = !isSelected ? [] : availableTags
+                  .filter(tag => !formData.services.some(item => item.serviceId !== service.id && item.tagId === tag.id))
+                  .map(tag => ({ value: tag.id, label: tag.tagNumber }));
                 
                 return (
                   <div
@@ -1071,11 +1075,14 @@ const NewCheckInPage: React.FC = () => {
                           <Label htmlFor={`tag-${service.id}`}>Tag *</Label>
                           <div className="mt-1 flex flex-wrap items-start gap-3">
                             <div className="min-w-40 flex-1">
-                              <Select
+                              <SearchableSelect
                                 id={`tag-${service.id}`}
-                                options={availableTags.filter(tag => !formData.services.some(item => item.serviceId !== service.id && item.tagId === tag.id))
-                                  .map(tag => ({ value: tag.id, label: tag.tagNumber }))}
-                                placeholder={isLoadingTags ? 'Loading tags…' : availableTags.length ? 'Select an available tag' : 'No available tags'}
+                                searchPlaceholder="Search tag numbers…"
+                                searchInputMode="numeric"
+                                normalizeSearch={normalizeWorkerTagNumber}
+                                options={tagOptions}
+                                className="[&>button]:h-11 [&>button]:text-sm"
+                                placeholder={isLoadingTags ? 'Loading tags…' : tagOptions.length ? 'Select an available tag' : 'No available tags'}
                                 value={selectedService?.tagId || ''}
                                 onChange={value => handleTagAssignment(service.id, value)}
                                 disabled={isLoadingTags || Boolean(tagLoadError)}

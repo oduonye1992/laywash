@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => null);
     const tagNumber = typeof body?.tagNumber === 'string' ? normalizeWorkerTagNumber(body.tagNumber) : '';
-    if (!workerTagNumberPattern.test(tagNumber)) return fail('Enter exactly seven digits.', 400);
+    if (!workerTagNumberPattern.test(tagNumber)) return fail('Enter exactly six digits.', 400);
 
     const { data, error } = await supabaseAdmin.from('worker_tags')
       .insert({ tag_number: tagNumber, location_id: scope.location })
