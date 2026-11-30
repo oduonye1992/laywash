@@ -76,6 +76,13 @@ export default function WorkerTagsPage() {
   }
 
   async function archiveTag(tag: WorkerTag) {
+    const confirmed = window.confirm(
+      `Archive tag ${tag.tagNumber}?
+
+This will remove the tag from the active list and the check-in dropdown. It will still appear on past check-ins.`
+    );
+    if (!confirmed) return;
+
     setArchiving(tag.id);
     setError('');
     setMessage('');
@@ -160,7 +167,7 @@ export default function WorkerTagsPage() {
                           aria-label={`Archive tag ${tag.tagNumber}`}
                           disabled={archiving !== null}
                           onClick={() => void archiveTag(tag)}
-                          className="rounded-md px-2 py-1 text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-200 dark:hover:bg-gray-700"
+                          className="rounded-md bg-error-50 px-2 py-1 font-medium text-error-700 hover:bg-error-100 disabled:opacity-50 dark:bg-error-900/30 dark:text-error-400 dark:hover:bg-error-900/50"
                         >
                           {archiving === tag.id ? 'Archiving…' : 'Archive'}
                         </button>
